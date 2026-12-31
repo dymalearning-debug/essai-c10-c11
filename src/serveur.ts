@@ -66,7 +66,7 @@ function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
   const jeudi = jeudiDe(maintenant);
-  if (!estOuverte(jeudi, maintenant)) return afficherFamille(fam, maintenant, new URLSearchParams(), 409);
+  if (!estOuverte(jeudi, maintenant)) return afficherFamille(fam, maintenant, new URLSearchParams(), 403);
   const lignes = lireCatalogue().map((produit) => ({
     produit: produit.id,
     quantite: Number(parametres.get(produit.id) ?? 0),
@@ -79,7 +79,7 @@ function envoyerPause({ maintenant, id }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
   const jeudi = jeudiDe(maintenant);
-  if (!estOuverte(jeudi, maintenant)) return afficherFamille(fam, maintenant, new URLSearchParams(), 409);
+  if (!estOuverte(jeudi, maintenant)) return afficherFamille(fam, maintenant, new URLSearchParams(), 403);
   basculerPause(fam, jeudi);
   return { code: 303, vers: `/familles/${id}` };
 }

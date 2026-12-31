@@ -56,7 +56,7 @@ test('une commande envoyée à 20 h 00 est refusée sans modification', async ()
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       redirect: 'manual',
     });
-    assert.equal(reponse.status, 409);
+    assert.equal(reponse.status, 403);
     assert.match(await reponse.text(), /Les commandes sont closes depuis le mardi 12 janvier à 20 h 00\./);
     assert.equal(readFileSync(join(dossier, 'commandes.json'), 'utf8'), avant);
   });
@@ -75,7 +75,7 @@ test('une pause envoyée à 20 h 00 est refusée sans modification', async () =>
   await avecServeur('2027-01-12T20:00', async (adresse, dossier) => {
     const avant = readFileSync(join(dossier, 'pauses.json'), 'utf8');
     const reponse = await fetch(`${adresse}/familles/1/pause`, { method: 'POST', redirect: 'manual' });
-    assert.equal(reponse.status, 409);
+    assert.equal(reponse.status, 403);
     assert.match(await reponse.text(), /Les commandes sont closes depuis le mardi 12 janvier à 20 h 00\./);
     assert.equal(readFileSync(join(dossier, 'pauses.json'), 'utf8'), avant);
   });
