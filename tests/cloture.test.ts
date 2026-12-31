@@ -83,6 +83,23 @@ test('un formulaire terminé après la clôture ne modifie pas la commande', asy
   assert.equal(readFileSync(join(copie, 'commandes.json'), 'utf8'), commandes);
 });
 
+test('après le jeudi, les commandes de la semaine suivante sont ouvertes', async () => {
+  maintenant = '2027-01-15T10:00';
+  assert.equal((await envoyer('/familles/1/commande', 'panier=2')).status, 303);
+  assert.deepEqual(lireCommandes().find((c) => c.fam === 1 && c.jeudi === '2027-01-21')?.lignes, [
+    { produit: 'panier', quantite: 2 },
+  ]);
+  assert.equal((await envoyer('/familles/1/pause')).status, 303);
+  assert.equal(lirePauses().some((p) => p.fam === 1 && p.lundi === '2027-01-18'), true);
+});
+
+test('le refus explique que les commandes sont closes', async () => {
+  maintenant = '2027-01-12T20:00';
+  const reponse = await envoyer('/familles/1/commande', 'panier=2');
+  assert.equal(reponse.status, 403);
+  assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\./);
+});
+
 test('une famille inconnue reste introuvable après la clôture', async () => {
   maintenant = '2027-01-12T20:00';
   assert.equal((await envoyer('/familles/999999/commande', 'panier=2')).status, 404);

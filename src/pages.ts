@@ -135,6 +135,9 @@ export function pageSemaine({ familles, catalogue, commandes, total, nombre }: S
 }
 
 export function pageErreur(code: number): string {
+  if (code === 403) {
+    return page('Commandes closes', '<p>Les commandes sont closes pour cette semaine.</p><p><a href="/">Accueil</a></p>');
+  }
   const titre = code === 404 ? 'Page not found' : 'Something went wrong';
   const detail = code === 404 ? 'This page does not exist.' : 'Please try again later.';
   return page(titre, `<p>${detail}</p><p><a href="/">Back to home</a></p>`);
