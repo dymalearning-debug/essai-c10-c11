@@ -57,7 +57,7 @@ test('une commande envoyée à 20 h 00 est refusée sans modification', async ()
       redirect: 'manual',
     });
     assert.equal(reponse.status, 409);
-    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\./);
+    assert.match(await reponse.text(), /Les commandes sont closes depuis le mardi 12 janvier à 20 h 00\./);
     assert.equal(readFileSync(join(dossier, 'commandes.json'), 'utf8'), avant);
   });
 });
@@ -76,7 +76,7 @@ test('une pause envoyée à 20 h 00 est refusée sans modification', async () =>
     const avant = readFileSync(join(dossier, 'pauses.json'), 'utf8');
     const reponse = await fetch(`${adresse}/familles/1/pause`, { method: 'POST', redirect: 'manual' });
     assert.equal(reponse.status, 409);
-    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\./);
+    assert.match(await reponse.text(), /Les commandes sont closes depuis le mardi 12 janvier à 20 h 00\./);
     assert.equal(readFileSync(join(dossier, 'pauses.json'), 'utf8'), avant);
   });
 });
