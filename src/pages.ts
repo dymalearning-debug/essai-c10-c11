@@ -1,5 +1,5 @@
 import { PARTICIPATION, totalFamille } from './commandes.ts';
-import { libelleSemaine } from './calendrier.ts';
+import { clotureDe, libelleSemaine } from './calendrier.ts';
 import type { Commande, Famille, Ligne, Produit } from './types.ts';
 
 const FORMAT_EUROS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
@@ -91,7 +91,7 @@ export function pageFamille({ fam, jeudi, catalogue, lignes, ouverte, enPause, e
     </dl>`;
   return page(`Famille ${fam.nom}`, `
     ${enregistree ? '<p class="note">Votre commande est enregistrée.</p>' : ''}
-    ${ouverte ? '' : '<p class="note">Les commandes sont closes pour cette semaine.</p>'}
+    ${ouverte ? '' : `<p class="note">Les commandes sont closes pour cette semaine. La clôture était à ${clotureDe(jeudi).slice(11).replace(':', ' h ')}.</p>`}
     ${resume}
     <form method="post" action="/familles/${fam.id}/commande">
       <table>

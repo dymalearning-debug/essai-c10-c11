@@ -1,75 +1,82 @@
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, rmSync } from 'node:fs';
-import { mkdtempSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import type { Server } from 'node:http';
 import { creerServeur } from '../src/serveur.ts';
-import { utiliserDossier } from '../src/depot.ts';
+import { lireCommandes, lirePauses, utiliserDossier } from '../src/depot.ts';
 
 const copie = mkdtempSync(join(tmpdir(), 'jeudi-potiron-'));
-let serveur: Server;
-let adresse = '';
-let maintenant = '2027-01-12T19:59';
 
-before(async () => {
+before(() => {
   cpSync(join(import.meta.dirname, '..', 'donnees'), copie, { recursive: true });
   utiliserDossier(copie);
-  serveur = creerServeur(() => maintenant);
-  await new Promise<void>((resolve) => serveur.listen(0, '127.0.0.1', resolve));
-  const ecoute = serveur.address();
-  assert.ok(ecoute && typeof ecoute !== 'string');
-  adresse = `http://127.0.0.1:${ecoute.port}`;
 });
 
-after(async () => {
-  await new Promise<void>((resolve, reject) => {
-    serveur.close((erreur) => erreur ? reject(erreur) : resolve());
-  });
-  rmSync(copie, { recursive: true });
-});
+after(() => rmSync(copie, { recursive: true }));
 
-function lire(fichier: string): string {
-  return readFileSync(join(copie, fichier), 'utf8');
+async function avecServeur(maintenant: { valeur: string }, action: (url: string) => Promise<void>): Promise<void> {
+  const serveur = creerServeur(() => maintenant.valeur);
+  await new Promise<void>((resoudre) => serveur.listen(0, '127.0.0.1', resoudre));
+  const adresse = serveur.address();
+  assert.ok(adresse && typeof adresse !== 'string');
+  try {
+    await action(`http://127.0.0.1:${adresse.port}`);
+  } finally {
+    await new Promise<void>((resoudre, rejeter) => serveur.close((erreur) => erreur ? rejeter(erreur) : resoudre()));
+  }
 }
 
 test('une commande envoyée à 19 h 59 est enregistrée', async () => {
-  maintenant = '2027-01-12T19:59';
-  const reponse = await fetch(`${adresse}/familles/1/commande`, {
-    method: 'POST',
-    redirect: 'manual',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'jus=2',
+  const maintenant = { valeur: '2027-01-12T19:59' };
+  await avecServeur(maintenant, async (url) => {
+    const reponse = await fetch(`${url}/familles/1/commande`, {
+      method: 'POST',
+      body: new URLSearchParams({ jus: '2' }),
+      redirect: 'manual',
+    });
+    assert.equal(reponse.status, 303);
+    assert.deepEqual(
+      lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14')?.lignes,
+      [{ produit: 'jus', quantite: 2 }],
+    );
   });
-  assert.equal(reponse.status, 303);
-  const commandes = JSON.parse(lire('commandes.json')) as {
-    fam: number; jeudi: string; lignes: { produit: string; quantite: number }[];
-  }[];
-  assert.deepEqual(commandes.find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14')?.lignes, [
-    { produit: 'jus', quantite: 2 },
-  ]);
 });
 
 test('une commande envoyée à 20 h 00 est refusée sans être enregistrée', async () => {
-  maintenant = '2027-01-12T20:00';
-  const avant = lire('commandes.json');
-  const reponse = await fetch(`${adresse}/familles/1/commande`, {
-    method: 'POST',
-    redirect: 'manual',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'jus=3',
+  const maintenant = { valeur: '2027-01-12T20:00' };
+  await avecServeur(maintenant, async (url) => {
+    const avant = lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14');
+    const reponse = await fetch(`${url}/familles/1/commande`, {
+      method: 'POST',
+      body: new URLSearchParams({ jus: '2' }),
+      redirect: 'manual',
+    });
+    assert.equal(reponse.status, 403);
+    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\. La clôture était à 20 h 00\./);
+    assert.deepEqual(
+      lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14'),
+      avant,
+    );
   });
-  assert.equal(reponse.status, 409);
-  assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\./);
-  assert.equal(lire('commandes.json'), avant);
+});
+
+test('une pause envoyée à 19 h 59 est enregistrée', async () => {
+  const maintenant = { valeur: '2027-01-12T19:59' };
+  await avecServeur(maintenant, async (url) => {
+    const reponse = await fetch(`${url}/familles/1/pause`, { method: 'POST', redirect: 'manual' });
+    assert.equal(reponse.status, 303);
+    assert.ok(lirePauses().some((pause) => pause.fam === 1 && pause.lundi === '2027-01-11'));
+  });
 });
 
 test('une pause envoyée à 20 h 00 est refusée sans être enregistrée', async () => {
-  maintenant = '2027-01-12T20:00';
-  const avant = lire('pauses.json');
-  const reponse = await fetch(`${adresse}/familles/1/pause`, { method: 'POST', redirect: 'manual' });
-  assert.equal(reponse.status, 409);
-  assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\./);
-  assert.equal(lire('pauses.json'), avant);
+  const maintenant = { valeur: '2027-01-12T20:00' };
+  await avecServeur(maintenant, async (url) => {
+    const avant = lirePauses();
+    const reponse = await fetch(`${url}/familles/1/pause`, { method: 'POST', redirect: 'manual' });
+    assert.equal(reponse.status, 403);
+    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\. La clôture était à 20 h 00\./);
+    assert.deepEqual(lirePauses(), avant);
+  });
 });
