@@ -53,7 +53,7 @@ test('une commande envoyée à 20 h 00 est refusée sans être enregistrée', as
       redirect: 'manual',
     });
     assert.equal(reponse.status, 403);
-    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine/);
+    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\. La clôture était à 20 h 00\./);
     assert.deepEqual(
       lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14'),
       avant,
@@ -76,7 +76,7 @@ test('une pause envoyée à 20 h 00 est refusée sans être enregistrée', async
     const avant = lirePauses();
     const reponse = await fetch(`${url}/familles/1/pause`, { method: 'POST', redirect: 'manual' });
     assert.equal(reponse.status, 403);
-    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine/);
+    assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\. La clôture était à 20 h 00\./);
     assert.deepEqual(lirePauses(), avant);
   });
 });
