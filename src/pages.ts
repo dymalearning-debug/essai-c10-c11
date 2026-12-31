@@ -73,6 +73,11 @@ type MaCommande = {
 
 export function pageFamille({ fam, jeudi, catalogue, lignes, ouverte, enPause, enregistree }: MaCommande): string {
   const bloque = ouverte ? '' : ' disabled';
+  const cloture = clotureDe(jeudi);
+  const jourCloture = new Date(`${cloture.slice(0, 10)}T00:00:00Z`).toLocaleDateString('fr-FR', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  });
+  const heureCloture = cloture.slice(11).replace(':', ' h ');
   const rangees = catalogue.map((produit) => {
     const quantite = lignes.find((ligne) => ligne.produit === produit.id)?.quantite ?? 0;
     return `<tr>
@@ -91,7 +96,7 @@ export function pageFamille({ fam, jeudi, catalogue, lignes, ouverte, enPause, e
     </dl>`;
   return page(`Famille ${fam.nom}`, `
     ${enregistree ? '<p class="note">Votre commande est enregistrée.</p>' : ''}
-    ${ouverte ? '' : `<p class="note">Les commandes sont closes pour cette semaine. La clôture était à ${clotureDe(jeudi).slice(11).replace(':', ' h ')}.</p>`}
+    ${ouverte ? '' : `<p class="note">Les commandes sont closes depuis le ${jourCloture} à ${heureCloture}.</p>`}
     ${resume}
     <form method="post" action="/familles/${fam.id}/commande">
       <table>
