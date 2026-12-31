@@ -74,7 +74,8 @@ function maCommande({ maintenant, id, parametres }: Demande): Reponse {
   };
 }
 
-function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
+function envoyerCommande(demande: Demande): Reponse {
+  const { maintenant, id, parametres } = demande;
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
   const jeudi = jeudiDe(maintenant);
@@ -87,7 +88,8 @@ function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
   return { code: 303, vers: `/familles/${id}?enregistree` };
 }
 
-function envoyerPause({ maintenant, id }: Demande): Reponse {
+function envoyerPause(demande: Demande): Reponse {
+  const { maintenant, id } = demande;
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
   const jeudi = jeudiDe(maintenant);
