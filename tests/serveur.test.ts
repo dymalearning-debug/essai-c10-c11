@@ -43,6 +43,56 @@ test('une commande envoyée à 19 h 59 est enregistrée', async () => {
   });
 });
 
+test('une quantité négative est refusée et rien n’est enregistré', async () => {
+  const maintenant = { valeur: '2027-01-12T19:59' };
+  await avecServeur(maintenant, async (url) => {
+    const avant = lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14');
+    const reponse = await fetch(`${url}/familles/1/commande`, {
+      method: 'POST',
+      body: new URLSearchParams({ jus: '-3' }),
+      redirect: 'manual',
+    });
+    assert.equal(reponse.status, 400);
+    assert.deepEqual(
+      lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14'),
+      avant,
+    );
+  });
+});
+
+test('une quantité au-dessus de 20 est refusée et rien n’est enregistré', async () => {
+  const maintenant = { valeur: '2027-01-12T19:59' };
+  await avecServeur(maintenant, async (url) => {
+    const avant = lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14');
+    const reponse = await fetch(`${url}/familles/1/commande`, {
+      method: 'POST',
+      body: new URLSearchParams({ jus: '21' }),
+      redirect: 'manual',
+    });
+    assert.equal(reponse.status, 400);
+    assert.deepEqual(
+      lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14'),
+      avant,
+    );
+  });
+});
+
+test('la quantité 20 est acceptée et enregistrée', async () => {
+  const maintenant = { valeur: '2027-01-12T19:59' };
+  await avecServeur(maintenant, async (url) => {
+    const reponse = await fetch(`${url}/familles/1/commande`, {
+      method: 'POST',
+      body: new URLSearchParams({ jus: '20' }),
+      redirect: 'manual',
+    });
+    assert.equal(reponse.status, 303);
+    assert.deepEqual(
+      lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14')?.lignes,
+      [{ produit: 'jus', quantite: 20 }],
+    );
+  });
+});
+
 test('une commande envoyée à 20 h 00 est refusée sans être enregistrée', async () => {
   const maintenant = { valeur: '2027-01-12T20:00' };
   await avecServeur(maintenant, async (url) => {
