@@ -74,15 +74,25 @@ function maCommande({ maintenant, id, parametres }: Demande): Reponse {
   };
 }
 
+function lireQuantite(valeur: string | null): number | undefined {
+  if (valeur === null || valeur === '') return 0;
+  if (!/^-?\d+$/.test(valeur)) return undefined;
+  const quantite = Number(valeur);
+  if (!Number.isSafeInteger(quantite) || quantite < 0 || quantite > 20) return undefined;
+  return quantite;
+}
+
 function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
   const jeudi = jeudiDe(maintenant);
   if (!estOuverte(jeudi, maintenant)) return reponseCloturee(fam, jeudi);
-  const lignes = lireCatalogue().map((produit) => ({
-    produit: produit.id,
-    quantite: Number(parametres.get(produit.id) ?? 0),
-  }));
+  const lignes = [];
+  for (const produit of lireCatalogue()) {
+    const quantite = lireQuantite(parametres.get(produit.id));
+    if (quantite === undefined) return { code: 400 };
+    lignes.push({ produit: produit.id, quantite });
+  }
   enregistrerCommande(fam, jeudi, lignes);
   return { code: 303, vers: `/familles/${id}?enregistree` };
 }
