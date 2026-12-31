@@ -80,3 +80,41 @@ test('une pause envoyée à 20 h 00 est refusée sans être enregistrée', async
     assert.deepEqual(lirePauses(), avant);
   });
 });
+
+async function envoyerQuantite(quantite: string): Promise<void> {
+  const maintenant = { valeur: '2027-01-12T19:00' };
+  await avecServeur(maintenant, async (url) => {
+    const avant = lireCommandes();
+    const reponse = await fetch(`${url}/familles/1/commande`, {
+      method: 'POST',
+      body: new URLSearchParams({ jus: quantite }),
+      redirect: 'manual',
+    });
+    assert.equal(reponse.status, 400);
+    assert.deepEqual(lireCommandes(), avant);
+  });
+}
+
+test('une quantité de −3 est refusée sans être enregistrée', async () => {
+  await envoyerQuantite('-3');
+});
+
+test('une quantité de 21 est refusée sans être enregistrée', async () => {
+  await envoyerQuantite('21');
+});
+
+test('une quantité de 20 est enregistrée', async () => {
+  const maintenant = { valeur: '2027-01-12T19:00' };
+  await avecServeur(maintenant, async (url) => {
+    const reponse = await fetch(`${url}/familles/1/commande`, {
+      method: 'POST',
+      body: new URLSearchParams({ jus: '20' }),
+      redirect: 'manual',
+    });
+    assert.equal(reponse.status, 303);
+    assert.deepEqual(
+      lireCommandes().find((commande) => commande.fam === 1 && commande.jeudi === '2027-01-14')?.lignes,
+      [{ produit: 'jus', quantite: 20 }],
+    );
+  });
+});

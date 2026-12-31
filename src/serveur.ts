@@ -74,6 +74,14 @@ function maCommande({ maintenant, id, parametres }: Demande): Reponse {
   };
 }
 
+function quantiteValide(valeur: string | null): number | null {
+  const texte = (valeur ?? '').trim();
+  if (texte === '') return 0;
+  if (!/^\d+$/.test(texte)) return null;
+  const quantite = Number(texte);
+  return quantite <= 20 ? quantite : null;
+}
+
 function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
@@ -81,9 +89,10 @@ function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
   if (!estOuverte(jeudi, maintenant)) return reponseCloturee(fam, jeudi);
   const lignes = lireCatalogue().map((produit) => ({
     produit: produit.id,
-    quantite: Number(parametres.get(produit.id) ?? 0),
+    quantite: quantiteValide(parametres.get(produit.id)),
   }));
-  enregistrerCommande(fam, jeudi, lignes);
+  if (lignes.some((ligne) => ligne.quantite === null)) return { code: 400 };
+  enregistrerCommande(fam, jeudi, lignes as { produit: string; quantite: number }[]);
   return { code: 303, vers: `/familles/${id}?enregistree` };
 }
 

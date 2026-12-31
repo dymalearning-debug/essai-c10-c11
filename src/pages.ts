@@ -78,7 +78,7 @@ export function pageFamille({ fam, jeudi, catalogue, lignes, ouverte, enPause, e
     return `<tr>
         <td><label for="${produit.id}">${echapper(produit.nom)}</label></td>
         <td class="montant">${euros(produit.prix)}</td>
-        <td><input type="number" id="${produit.id}" name="${produit.id}" value="${quantite}"${bloque}></td>
+        <td><input type="number" id="${produit.id}" name="${produit.id}" value="${quantite}" min="0" max="20" step="1"${bloque}></td>
       </tr>`;
   });
   const total = totalFamille(lignes);
