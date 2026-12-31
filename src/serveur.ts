@@ -58,21 +58,34 @@ function maCommande({ maintenant, id, parametres }: Demande): Reponse {
   };
 }
 
-function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
+function refuserCloture({ maintenant, id }: Demande): Reponse {
+  return {
+    ...maCommande({ maintenant, id, parametres: new URLSearchParams() }),
+    code: 409,
+  };
+}
+
+function envoyerCommande(demande: Demande): Reponse {
+  const { maintenant, id, parametres } = demande;
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
+  const jeudi = jeudiDe(maintenant);
+  if (!estOuverte(jeudi, maintenant)) return refuserCloture(demande);
   const lignes = lireCatalogue().map((produit) => ({
     produit: produit.id,
     quantite: Number(parametres.get(produit.id) ?? 0),
   }));
-  enregistrerCommande(fam, jeudiDe(maintenant), lignes);
+  enregistrerCommande(fam, jeudi, lignes);
   return { code: 303, vers: `/familles/${id}?enregistree` };
 }
 
-function envoyerPause({ maintenant, id }: Demande): Reponse {
+function envoyerPause(demande: Demande): Reponse {
+  const { maintenant, id } = demande;
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
-  basculerPause(fam, jeudiDe(maintenant));
+  const jeudi = jeudiDe(maintenant);
+  if (!estOuverte(jeudi, maintenant)) return refuserCloture(demande);
+  basculerPause(fam, jeudi);
   return { code: 303, vers: `/familles/${id}` };
 }
 
