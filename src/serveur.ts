@@ -9,6 +9,7 @@ import {
 } from './commandes.ts';
 import { lireCatalogue, lireFamilles, lirePauses, nombreDeLectures, trouverFamille } from './depot.ts';
 import { pageAccueil, pageErreur, pageFamille, pageSemaine } from './pages.ts';
+import type { Famille } from './types.ts';
 
 type Demande = { maintenant: string; id: number; parametres: URLSearchParams };
 type Reponse = { code: number; corps?: string; type?: string; vers?: string };
@@ -40,6 +41,21 @@ function choisirFamille({ parametres }: Demande): Reponse {
   return { code: 303, vers: `/familles/${Number(parametres.get('id'))}` };
 }
 
+function reponseCloturee(fam: Famille, jeudi: string): Reponse {
+  return {
+    code: 403,
+    corps: pageFamille({
+      fam,
+      jeudi,
+      catalogue: lireCatalogue(),
+      lignes: lignesDe(fam, jeudi),
+      ouverte: false,
+      enPause: estEnPause(fam, lundiDe(jeudi), lirePauses()),
+      enregistree: false,
+    }),
+  };
+}
+
 function maCommande({ maintenant, id, parametres }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
@@ -61,18 +77,22 @@ function maCommande({ maintenant, id, parametres }: Demande): Reponse {
 function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
+  const jeudi = jeudiDe(maintenant);
+  if (!estOuverte(jeudi, maintenant)) return reponseCloturee(fam, jeudi);
   const lignes = lireCatalogue().map((produit) => ({
     produit: produit.id,
     quantite: Number(parametres.get(produit.id) ?? 0),
   }));
-  enregistrerCommande(fam, jeudiDe(maintenant), lignes);
+  enregistrerCommande(fam, jeudi, lignes);
   return { code: 303, vers: `/familles/${id}?enregistree` };
 }
 
 function envoyerPause({ maintenant, id }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
-  basculerPause(fam, jeudiDe(maintenant));
+  const jeudi = jeudiDe(maintenant);
+  if (!estOuverte(jeudi, maintenant)) return reponseCloturee(fam, jeudi);
+  basculerPause(fam, jeudi);
   return { code: 303, vers: `/familles/${id}` };
 }
 
