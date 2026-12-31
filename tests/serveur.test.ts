@@ -46,14 +46,23 @@ test('la commande est enregistrée avant la clôture et refusée à 20 h sans mo
 
   maintenant = '2027-01-19T20:00';
   const apres = await fetch(`${adresse}/familles/${famille}/commande`, options);
-  assert.equal(apres.status, 409);
-  assert.match(await apres.text(), /Les commandes et les pauses sont closes/);
+  assert.equal(apres.status, 403);
+  assert.match(await apres.text(), /Les commandes sont closes pour cette semaine/);
   assert.equal(readFileSync(join(copie, 'commandes.json'), 'utf8'), fichier);
 
   maintenant = '2027-01-19T20:40';
   const modification = await fetch(`${adresse}/familles/${famille}/commande`, { ...options, body: 'jus=3' });
-  assert.equal(modification.status, 409);
+  assert.equal(modification.status, 403);
   assert.equal(readFileSync(join(copie, 'commandes.json'), 'utf8'), fichier);
+});
+
+test('une nouvelle pause envoyée à 20 h 00 pile est refusée sans modification', async () => {
+  const fichier = readFileSync(join(copie, 'pauses.json'), 'utf8');
+  maintenant = '2027-01-19T20:00';
+  const reponse = await fetch(`${adresse}/familles/${famille}/pause`, { method: 'POST', redirect: 'manual' });
+  assert.equal(reponse.status, 403);
+  assert.match(await reponse.text(), /Les commandes sont closes pour cette semaine\. La clôture était à 20 h 00\./);
+  assert.equal(readFileSync(join(copie, 'pauses.json'), 'utf8'), fichier);
 });
 
 test('la pause et la reprise sont refusées à partir de la clôture sans modification', async () => {
@@ -67,14 +76,14 @@ test('la pause et la reprise sont refusées à partir de la clôture sans modifi
 
   maintenant = '2027-01-19T20:00';
   const reprise = await fetch(chemin, options);
-  assert.equal(reprise.status, 409);
-  assert.match(await reprise.text(), /Les commandes et les pauses sont closes/);
+  assert.equal(reprise.status, 403);
+  assert.match(await reprise.text(), /Les commandes sont closes pour cette semaine/);
   assert.equal(readFileSync(join(copie, 'pauses.json'), 'utf8'), enPause);
 
   const autre = lireFamilles().find((fam) => fam.id !== famille);
   assert.ok(autre);
   const pause = await fetch(`${adresse}/familles/${autre.id}/pause`, options);
-  assert.equal(pause.status, 409);
+  assert.equal(pause.status, 403);
   assert.equal(readFileSync(join(copie, 'pauses.json'), 'utf8'), enPause);
 });
 
@@ -88,7 +97,7 @@ test('un formulaire reçu après la clôture est refusé même si son envoi a co
   maintenant = '2027-01-19T20:00';
   requete.end('jus=2');
   const [reponse] = await reponsePromise;
-  assert.equal(reponse.statusCode, 409);
+  assert.equal(reponse.statusCode, 403);
   reponse.resume();
   assert.equal(readFileSync(join(copie, 'commandes.json'), 'utf8'), fichier);
 });
