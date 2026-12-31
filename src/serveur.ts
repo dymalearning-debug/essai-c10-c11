@@ -4,6 +4,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { clotureDe, estEnPause, estOuverte, jeudiDe, lundiDe, maintenantAParis } from './calendrier.ts';
+import type { Famille } from './types.ts';
 import {
   basculerPause, commandesDeLaSemaine, enregistrerCommande, lignesDe, nombreDeCommandes, totalSemaine,
 } from './commandes.ts';
@@ -40,12 +41,10 @@ function choisirFamille({ parametres }: Demande): Reponse {
   return { code: 303, vers: `/familles/${Number(parametres.get('id'))}` };
 }
 
-function maCommande({ maintenant, id, parametres }: Demande): Reponse {
-  const fam = trouverFamille(id);
-  if (!fam) return { code: 404 };
+function afficherFamille(fam: Famille, maintenant: string, parametres: URLSearchParams, code = 200): Reponse {
   const jeudi = jeudiDe(maintenant);
   return {
-    code: 200,
+    code,
     corps: pageFamille({
       fam,
       jeudi,
@@ -58,21 +57,30 @@ function maCommande({ maintenant, id, parametres }: Demande): Reponse {
   };
 }
 
+function maCommande({ maintenant, id, parametres }: Demande): Reponse {
+  const fam = trouverFamille(id);
+  return fam ? afficherFamille(fam, maintenant, parametres) : { code: 404 };
+}
+
 function envoyerCommande({ maintenant, id, parametres }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
+  const jeudi = jeudiDe(maintenant);
+  if (!estOuverte(jeudi, maintenant)) return afficherFamille(fam, maintenant, new URLSearchParams(), 409);
   const lignes = lireCatalogue().map((produit) => ({
     produit: produit.id,
     quantite: Number(parametres.get(produit.id) ?? 0),
   }));
-  enregistrerCommande(fam, jeudiDe(maintenant), lignes);
+  enregistrerCommande(fam, jeudi, lignes);
   return { code: 303, vers: `/familles/${id}?enregistree` };
 }
 
 function envoyerPause({ maintenant, id }: Demande): Reponse {
   const fam = trouverFamille(id);
   if (!fam) return { code: 404 };
-  basculerPause(fam, jeudiDe(maintenant));
+  const jeudi = jeudiDe(maintenant);
+  if (!estOuverte(jeudi, maintenant)) return afficherFamille(fam, maintenant, new URLSearchParams(), 409);
+  basculerPause(fam, jeudi);
   return { code: 303, vers: `/familles/${id}` };
 }
 
